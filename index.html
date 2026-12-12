@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Davomat — boshqaruv tizimi</title>
+<title>Davomat Control</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
@@ -10,7 +10,7 @@
 *{box-sizing:border-box}body{margin:0}
 .auth{min-height:100vh;display:grid;place-items:center;padding:16px}
 .box,.card{background:#fff;border:1px solid #d5dde6;border-radius:12px;padding:18px}.box{width:min(420px,100%);padding:28px}
-h1{margin:0 0 8px}h2{font-size:19px;margin:26px 0 10px}.muted{color:#5b6980}
+h1{margin:0 0 8px}h2{font-size:19px;margin:26px 0 10px}h3{margin:16px 0 8px}.muted{color:#5b6980}
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}
 input,select{width:100%;padding:11px;border:1px solid #b9c5d3;border-radius:7px;font:inherit;background:#fff;color:inherit}
 button{border:1px solid #2447c9;border-radius:7px;padding:10px 14px;background:#2447c9;color:#fff;font:inherit;font-weight:600;cursor:pointer}
@@ -18,16 +18,28 @@ button.s{background:#fff;color:#12233f;border-color:#ccd4df;padding:6px 10px;fon
 button:disabled{opacity:.6}.w{width:100%;margin-top:14px}
 .err{color:#bd3030;min-height:22px;margin-top:8px}.ok{color:#14764c}
 header{background:#12233f;color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+nav{display:flex;gap:2px;overflow-x:auto;background:#fff;border-bottom:1px solid #d5dde6;padding:0 12px;position:sticky;top:0;z-index:5}
+nav button.tabbtn{background:none;color:#12233f;border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px 14px;white-space:nowrap;font-weight:600}
+nav button.tabbtn.on{color:#2447c9;border-bottom-color:#2447c9}
 main{max-width:1100px;margin:auto;padding:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
 .table{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px}
 th,td{text-align:left;padding:9px;border-bottom:1px solid #e5e9f0;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}.stats b{display:block;font-size:24px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}.stats b{display:block;font-size:24px}
 .search{margin-bottom:10px;max-width:360px}.head{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap}.head h2{margin-bottom:0}.head+.card{margin-top:10px}
-.late{color:#b3362c;font-weight:700}.acts{display:flex;gap:6px;flex-wrap:wrap}
+.late{color:#b3362c;font-weight:700}.good{color:#14764c;font-weight:700}.acts{display:flex;gap:6px;flex-wrap:wrap}
 .radio{display:flex;gap:12px;flex-wrap:wrap}.radio label{display:flex;gap:5px;margin:0;font-weight:400}.radio input{width:auto}
 .roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.roles button{padding:24px 8px;font-size:18px}
-dialog{border:1px solid #ccd4df;border-radius:12px;width:min(420px,94vw);padding:22px}dialog::backdrop{background:#12233f99}
+dialog{border:1px solid #ccd4df;border-radius:12px;width:min(520px,94vw);padding:22px}dialog::backdrop{background:#12233f99}
+.chart{display:flex;align-items:flex-end;gap:6px;height:180px}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;color:#5b6980;min-width:0}
+.col small{margin-top:4px}.pair{display:flex;align-items:flex-end;gap:3px;width:100%;justify-content:center}
+.bar{display:block;width:100%;border-radius:4px 4px 0 0;background:#2447c9;min-height:3px}.bar.inc{background:#2447c9;max-width:26px}.bar.exp{background:#e8a33d;max-width:26px}
+.legend{display:flex;gap:16px;font-size:13px;margin-top:10px;color:#5b6980}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{color:#fff;border-radius:20px;padding:3px 10px;font-size:13px}
+.news{margin-bottom:10px}.news b{display:block;margin-bottom:4px}.news small{color:#5b6980}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;background:#e8edf5;font-size:12px}.tag.warn{background:#fbe8cf;color:#7a4b06}.tag.bad{background:#f8d9d6;color:#8a241b}.tag.good{background:#d6f0e4;color:#14573b}
 </style></head>
 <body>
 <div id="root"></div>
@@ -39,7 +51,16 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>Number(n||0).toLocaleString('ru-RU');
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
 // center = markaz kirgan (qurilmada saqlanadi); token = shaxsiy kirish (faqat shu sahifa ochiq turganda)
-let center=JSON.parse(store.get('dv_center')||'null'), token=null, D=null;
+let center=JSON.parse(store.get('dv_center')||'null'), token=null, D=null, DASH=null, LOG=[], S=null, prefill=null, pick={};
+const tab={admin:'home',teacher:'home',super:'home'};
+const TABS={
+  admin:[['home','Bosh sahifa'],['att','Davomat'],['groups','Guruhlar'],['students','O‘quvchilar'],['money','Moliya'],['staff','Xodimlar'],['news','E’lonlar'],['report','Hisobot'],['log','Jurnal']],
+  teacher:[['home','Bosh sahifa'],['att','Davomat'],['students','O‘quvchilar'],['report','Hisobot'],['news','E’lonlar']],
+  super:[['home','Bosh sahifa'],['centers','Markazlar'],['apps','Arizalar'],['pay','To‘lovlar'],['log','Jurnal']]
+};
+const DAYS=['','Du','Se','Chor','Pay','Ju','Sha','Yak'];
+const CATS={ijara:'Ijara',maosh:'Maosh',kommunal:'Kommunal',reklama:'Reklama',jihoz:'Jihoz',boshqa:'Boshqa'};
+const ACTS={att_save:'Davomat saqlandi',student_paid:'O‘quvchi to‘lovi',student_delete:'O‘quvchi o‘chirildi',group_add:'Guruh qo‘shildi',group_edit:'Guruh o‘zgartirildi',group_delete:'Guruh o‘chirildi',staff_add:'Xodim qo‘shildi',staff_reset:'Parol almashtirildi',staff_delete:'Xodim o‘chirildi',expense_add:'Xarajat qo‘shildi',expense_delete:'Xarajat o‘chirildi',announce_add:'E’lon qo‘shildi',announce_delete:'E’lon o‘chirildi',center_add:'Markaz yaratildi',center_edit:'Markaz o‘zgartirildi',center_paid:'Obuna to‘lovi qabul qilindi',center_status:'Markaz holati o‘zgardi',center_delete:'Markaz o‘chirildi',center_note:'Markazga izoh yozildi',admin_reset:'Admin paroli almashtirildi',app_status:'Ariza holati o‘zgardi'};
 
 async function api(a,p={},t=token){
   const {data,error}=await sb.rpc('dv',{a,t,p});
@@ -53,13 +74,17 @@ async function api(a,p={},t=token){
   }
   return data;
 }
-const field=([name,label,type='text',value='',opts])=>`<label>${label}</label>`+(type==='select'
-  ?`<select name="${name}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`).join('')}</select>`
-  :`<input name="${name}" type="${type}" value="${esc(value)}" ${type==='password'?'autocomplete="new-password"':''} ${['phone','email'].includes(name)||label.includes('ixtiyoriy')?'':'required'}>`);
+const field=([name,label,type='text',value='',opts])=>{
+  if(type==='select')return `<label>${label}</label><select name="${name}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  if(type==='days')return `<label>${label}</label><div class="radio">${[1,2,3,4,5,6,7].map(n=>`<label><input type="checkbox" class="dayp" value="${n}" ${(value||[]).includes(n)?'checked':''}>${DAYS[n]}</label>`).join('')}</div>`;
+  return `<label>${label}</label><input name="${name}" type="${type}" value="${esc(value)}" ${type==='password'?'autocomplete="new-password"':''} ${['phone','email'].includes(name)||label.includes('ixtiyoriy')?'':'required'}>`;
+};
 function onSubmit(form,fn){
   form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button:not([type=button])'),o=form.querySelector('.err');
     b.disabled=true;if(o)o.textContent='';
-    try{await fn(Object.fromEntries(new FormData(form)))}catch(x){o&&o.isConnected?o.textContent=x.message:alert(x.message)}
+    const v=Object.fromEntries(new FormData(form)),dp=form.querySelectorAll('input.dayp');
+    if(dp.length)v.days=[...dp].filter(i=>i.checked).map(i=>i.value).join(',');
+    try{await fn(v)}catch(x){o&&o.isConnected?o.textContent=x.message:alert(x.message)}
     b.disabled=false}
 }
 function modal(title,fields,fn){
@@ -79,7 +104,7 @@ function home(){
   center?chooseRole():centerLogin();
 }
 function centerLogin(){
-  authBox(`<h1>Davomat</h1><p class="muted">O‘quv markazingiz hisobiga kiring</p>
+  authBox(`<h1>Davomat Control</h1><p class="muted">O‘quv markazingiz hisobiga kiring</p>
   <form id="f">${field(['login','O‘quv markaz nomi'])}${field(['password','Markaz paroli','password'])}<div class="err"></div><button class="w">Kirish</button></form>
   <p class="muted">Akkauntingiz yo‘qmi?</p><button class="s" id="ap">Akkaunt oching</button>`);
   onSubmit($('#f'),async v=>{const r=await api('center_login',v,null);center={token:r.token,name:r.center};store.set('dv_center',JSON.stringify(center));home()});
@@ -99,42 +124,52 @@ function chooseRole(){
 function passwordStep(role){
   authBox(`<h1>${role==='admin'?'Admin':'Ustoz'}</h1><p class="muted">${esc(center.name)}</p><form id="f">${field(['password','Parolingiz','password'])}<div class="err"></div><button class="w">Kirish</button></form><button class="s w" id="back">Orqaga</button>`);
   $('input').autocomplete='off';$('input').focus();
-  onSubmit($('#f'),async v=>{const r=await api('staff_login',{role,password:v.password},center.token);token=r.token;await refresh()});
+  onSubmit($('#f'),async v=>{const r=await api('staff_login',{role,password:v.password},center.token);token=r.token;tab.admin=tab.teacher='home';pick={};await refresh()});
   $('#back').onclick=chooseRole;
 }
 function superLogin(){
   authBox(`<h1>Super admin</h1><form id="f">${field(['login','Login'])}${field(['password','Parol','password'])}<div class="err"></div><button class="w">Kirish</button></form>`);
-  onSubmit($('#f'),async v=>{token=(await api('super_login',v,null)).token;await refresh()});
+  onSubmit($('#f'),async v=>{token=(await api('super_login',v,null)).token;tab.super='home';await refresh()});
 }
 async function logout(){try{await api('logout')}catch{}token=null;home()}
 
-function shell(who,html){
-  const y=scrollY;
-  $('#root').innerHTML=`<header><b>${esc(who)}</b><span class="acts"><button class="s" id="pw">Parolni almashtirish</button><button class="s" id="logout">Chiqish</button></span></header><main>${html}</main>`;
-  $('#logout').onclick=logout;$('#pw').onclick=changePassword;scrollTo(0,y);
+let lastView='';
+function shell(who,html,r){
+  const y=scrollY,key=r+tab[r];
+  $('#root').innerHTML=`<header><b>${esc(who)}</b><span class="acts"><button class="s" id="pw">Parolni almashtirish</button><button class="s" id="logout">Chiqish</button></span></header><nav>${TABS[r].map(([k,l])=>`<button class="tabbtn ${tab[r]===k?'on':''}" data-tab="${k}">${l}</button>`).join('')}</nav><main>${html}</main>`;
+  $('#logout').onclick=logout;$('#pw').onclick=changePassword;
+  document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>{tab[r]=b.dataset.tab;refresh().catch(x=>alert(x.message))});
+  scrollTo(0,lastView===key?y:0);lastView=key;
   document.querySelectorAll('.search').forEach(i=>i.oninput=()=>{const q=norm(i.value);
     i.nextElementSibling.querySelectorAll('tr').forEach((tr,n)=>{if(n)tr.hidden=!norm(tr.textContent).includes(q)})});
 }
 async function refresh(){
   if(location.hash==='#super')return superView();
-  D=await api('data');D.role==='admin'?adminView():teacherView();
+  D=await api('data');
+  const r=D.role,t=tab[r];
+  if(t==='home'||(t==='money'&&r==='admin'))DASH=await api('dash');
+  if(t==='log'&&r==='admin')LOG=await api('audit_list');
+  r==='admin'?adminView():teacherView();
 }
 const table=(heads,rows)=>`<div class="card table">${rows.length?`<table><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.join('')}</table>`:'<span class="muted">Hozircha bo‘sh</span>'}</div>`;
 const btn=(cls,id,text,danger)=>`<button class="s ${cls} ${danger?'d':''}" data-id="${id}">${text}</button>`;
 const addForm=(id,fields,text)=>`<form id="${id}" class="card"><div class="grid">${fields.map(f=>`<div>${field(f)}</div>`).join('')}</div><div class="err"></div><button class="w">${text}</button></form>`;
 const bind=(id,a,extra={})=>$('#'+id)&&onSubmit($('#'+id),async v=>{await api(a,{...v,...extra});await refresh()});
 
-/* ---------- Statistika, qidiruv, Excel, tarix, parol ---------- */
+/* ---------- Statistika, grafik, qidiruv, Excel, parol ---------- */
 const norm=s=>String(s).toLowerCase().replace(/[‘’ʻʼ`´]/g,"'");
 const stats=list=>`<div class="stats">${list.map(([l,v])=>`<div class="card"><span class="muted">${l}</span><b>${v}</b></div>`).join('')}</div>`;
 const search=(ph,html)=>`<input type="search" class="search" placeholder="${ph}">${html}`;
-const head=(title,id)=>`<div class="head"><h2>${title}</h2><button class="s" id="${id}">Excelga yuklash</button></div>`;
+const head=(title,id)=>`<div class="head"><h2>${title}</h2>${id?`<button class="s" id="${id}">Excelga yuklash</button>`:''}</div>`;
 const when=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Asia/Tashkent'});
 const sum=list=>list.reduce((n,x)=>n+Number(x.amount),0);
-const monthOf=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Tashkent'}).slice(0,7);
+const pc=o=>o&&o.total?Math.round(o.present*100/o.total)+'%':'—';
+const dd=d=>d?d.slice(8)+'.'+d.slice(5,7):'—';
+const daysAgo=(d,today)=>Math.round((Date.parse(today)-Date.parse(d))/864e5);
 const history=list=>table(['Nomi','Summa','Vaqt'],list.map(x=>`<tr><td>${esc(x.name)}</td><td>${money(x.amount)}</td><td>${when(x.created_at)}</td></tr>`));
 function excel(id,file,rows){
-  $('#'+id).onclick=()=>{
+  const el=$('#'+id);if(!el)return;
+  el.onclick=()=>{
     const data=rows();
     if(!data.length)return alert('Yuklash uchun ma’lumot yo‘q');
     if(!window.XLSX)return alert('Excel moduli yuklanmadi. Internetni tekshirib, sahifani yangilang');
@@ -149,6 +184,16 @@ function changePassword(){
   modal('Parolni almashtirish',[...(sup?[['login','Login']]:[]),['old','Eski parol','password'],['new',`Yangi parol (kamida ${sup?10:8} belgi)`,'password'],['again','Yangi parolni takrorlang','password']],
     async v=>{if(v.new!==v.again)throw new Error('Yangi parollar bir xil emas');await api('change_password',v);alert('Parol almashtirildi')});
 }
+const chartTrend=list=>`<div class="chart">${list.map(x=>{const p=x.total?Math.round(x.present*100/x.total):0;
+  return `<div class="col" title="${x.day}: ${x.total?p+'%':'davomat yo‘q'}"><span>${x.total?p:''}</span><i class="bar" style="height:${x.total?Math.max(p*1.15,3):3}px;${x.total?'':'background:#d5dde6'}"></i><small>${x.day.slice(8)}</small></div>`}).join('')}</div><div class="legend">Kunlik davomat, foizda</div>`;
+const chartMonths=list=>{const mx=Math.max(1,...list.flatMap(x=>[Number(x.income),Number(x.expense)])),h=v=>Math.max(Number(v)/mx*120,3);
+  return `<div class="chart">${list.map(x=>`<div class="col" title="${x.month}: tushum ${money(x.income)}, xarajat ${money(x.expense)}"><div class="pair"><i class="bar inc" style="height:${h(x.income)}px"></i><i class="bar exp" style="height:${h(x.expense)}px"></i></div><small>${x.month.slice(5)}</small></div>`).join('')}</div><div class="legend"><span><i style="background:#2447c9"></i>Tushum</span><span><i style="background:#e8a33d"></i>Xarajat</span></div>`};
+const chartRevenue=list=>{const mx=Math.max(1,...list.map(x=>Number(x.amount)));
+  return `<div class="chart">${list.map(x=>`<div class="col" title="${x.month}: ${money(x.amount)}"><span>${Number(x.amount)?money(x.amount):''}</span><i class="bar" style="height:${Math.max(Number(x.amount)/mx*120,3)}px"></i><small>${x.month.slice(5)}</small></div>`).join('')}</div><div class="legend">Oylar bo‘yicha obuna tushumi, so‘mda</div>`};
+const logTable=(list,withCenter)=>table(['Vaqt','Kim','Amal','Nishon',...(withCenter?['Markaz']:[])],list.map(x=>`<tr><td>${when(x.at)}</td><td>${esc(x.actor)}</td><td>${esc(ACTS[x.action]||x.action)}</td><td>${esc(x.target||'—')}</td>${withCenter?`<td>${esc(x.center||'—')}</td>`:''}</tr>`));
+const newsList=list=>list.length?list.map(n=>`<div class="card news"><b>${esc(n.title)}</b>${n.body?`<p style="margin:0 0 6px">${esc(n.body)}</p>`:''}<small>${esc(n.author)} · ${when(n.created_at)}</small>${D.role==='admin'?`<div class="acts" style="margin-top:8px">${btn('ndel',n.id,'O‘chirish',1)}</div>`:''}</div>`).join(''):'<div class="card muted">Hozircha e’lon yo‘q</div>';
+
+/* ---------- Hisobot ---------- */
 const reportBlock=()=>`${head('Davomat hisoboti','xrep')}<div class="card">${field(['rm','Oy','month',D.today.slice(0,7)])}<div id="rep"></div></div>`;
 function reportEvents(){
   let rows=[],seq=0;
@@ -161,53 +206,87 @@ function reportEvents(){
 }
 
 /* ---------- Super admin ---------- */
+const SUPER_H=['Markaz','Telefon','Oylik','Keyingi to‘lov','Holat','Amal'];
 async function superView(){
-  const S=await api('super_data'), late=S.centers.filter(c=>c.next_payment<S.today);
-  const row=c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${money(c.fee)}</td><td class="${c.next_payment<S.today?'late':''}">${c.next_payment}</td><td>${c.status==='active'?'Faol':'Bloklangan'}</td><td class="acts">${btn('paid',c.id,'To‘lov keldi')}${btn('edit',c.id,'Tahrirlash')}${btn('adm',c.id,'Admin paroli')}${btn('st',c.id,c.status==='active'?'Bloklash':'Faollashtirish')}${c.status==='blocked'?btn('del',c.id,'O‘chirish',1):''}</td></tr>`;
-  const H=['Markaz','Telefon','Oylik','Keyingi to‘lov','Holat','Amal'];
+  S=await api('super_data');
+  const t=tab.super,late=S.centers.filter(c=>c.next_payment<S.today),C=id=>S.centers.find(c=>c.id===id);
+  const idle=c=>c.status==='active'&&(!c.last_activity||daysAgo(c.last_activity,S.today)>7);
+  const row=c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${money(c.fee)}</td><td class="${c.next_payment<S.today?'late':''}">${c.next_payment}</td><td><span class="tag ${c.status==='active'?'good':'bad'}">${c.status==='active'?'Faol':'Bloklangan'}</span></td><td class="acts">${btn('paid',c.id,'To‘lov keldi')}${btn('edit',c.id,'Tahrirlash')}${btn('adm',c.id,'Admin paroli')}${btn('st',c.id,c.status==='active'?'Bloklash':'Faollashtirish')}${c.status==='blocked'?btn('del',c.id,'O‘chirish',1):''}</td></tr>`;
   const states={yangi:'Yangi',boglanildi:'Bog‘lanildi',ulandi:'Ulandi'};
-  const month=S.today.slice(0,7);
-  shell('Super admin',`${stats([['Markazlar',S.centers.length],['Bloklangan',S.centers.filter(c=>c.status!=='active').length],['Kechikkan',late.length],['O‘quvchilar',S.centers.reduce((n,c)=>n+c.students,0)],['Shu oy tushum',money(sum(S.payments.filter(x=>monthOf(x.created_at)===month)))],['Yangi arizalar',S.apps.filter(a=>a.status==='yangi').length]])}
-  <h2>To‘lovi kechikkanlar</h2>${table(H,late.map(row))}${head('Barcha markazlar','xc')}${search('Markaz qidirish…',table(H,S.centers.map(row)))}
-  <h2>Yangi markaz</h2>${addForm('cf',[['name','Markaz nomi'],['phone','Telefon'],['email','Email','email'],['password','Markaz paroli (kamida 8)','password'],['admin_name','Admin ismi'],['admin_password','Admin paroli (kamida 6)','password'],['fee','Oylik obuna summasi','number','0'],['next_payment','Birinchi to‘lov sanasi','date',S.today]],'Markaz yaratish')}
-  <h2>Arizalar</h2>${table(['Markaz','Telefon','Email','Vaqt','Holat'],S.apps.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.phone)}</td><td>${esc(a.email)}</td><td>${new Date(a.created_at).toLocaleString('ru-RU')}</td><td><select class="aps" data-id="${a.id}">${Object.entries(states).map(([v,l])=>`<option value="${v}" ${v===a.status?'selected':''}>${l}</option>`).join('')}</select></td></tr>`))}${head('To‘lovlar tarixi','xp')}${search('Tarixdan qidirish…',history(S.payments))}`);
-  excel('xc','markazlar',()=>S.centers.map(c=>({Markaz:c.name,Telefon:c.phone,Oylik:Number(c.fee),'Keyingi to‘lov':c.next_payment,Holat:c.status==='active'?'Faol':'Bloklangan','O‘quvchilar':c.students})));
+  let h='';
+  if(t==='home'){
+    h=`${stats([['Markazlar',S.centers.length],['Faol',S.centers.filter(c=>c.status==='active').length],['Bloklangan',S.centers.filter(c=>c.status!=='active').length],['Kechikkan',late.length],['Oylik tushum (MRR)',money(S.mrr)],['30 kunda kutilayotgan',money(S.expected30)],['O‘quvchilar jami',S.centers.reduce((n,c)=>n+c.students,0)],['Yangi arizalar',S.apps.filter(a=>a.status==='yangi').length]])}
+    <div class="two"><div><h2>Obuna tushumi</h2><div class="card">${chartRevenue(S.months)}</div></div>
+    <div><h2>Nofaol markazlar</h2><p class="muted">7 kundan beri davomat qilinmagan faol markazlar.</p>${table(['Markaz','Oxirgi davomat','Telefon'],S.centers.filter(idle).map(c=>`<tr><td>${esc(c.name)}</td><td>${c.last_activity?dd(c.last_activity):'hali yo‘q'}</td><td>${esc(c.phone)}</td></tr>`))}</div></div>
+    <h2>To‘lovi kechikkanlar</h2>${table(SUPER_H,late.map(row))}`;
+  }else if(t==='centers'){
+    const pf=prefill||{};
+    h=`<h2>Yangi markaz</h2>${addForm('cf',[['name','Markaz nomi','text',pf.name||''],['phone','Telefon','text',pf.phone||''],['email','Email','email',pf.email||''],['password','Markaz paroli (kamida 8)','password'],['admin_name','Admin ismi'],['admin_password','Admin paroli (kamida 6)','password'],['fee','Oylik obuna summasi','number','0'],['next_payment','Birinchi to‘lov sanasi','date',S.today]],'Markaz yaratish')}
+    ${head('Barcha markazlar','xc')}${search('Markaz qidirish…',table(['Markaz','Telefon','Oylik','Keyingi to‘lov','Holat','Foydalanish','Izoh','Amal'],S.centers.map(c=>row(c).replace(/<td class="acts">/,`<td>${c.students} o‘quvchi · ${c.groups} guruh · ${c.staff} xodim<br><span class="muted">Oxirgi davomat: ${c.last_activity?dd(c.last_activity):'hali yo‘q'}${idle(c)?' <span class="tag warn">nofaol</span>':''}</span></td><td>${esc(c.note||'—')}</td><td class="acts">${btn('note',c.id,'Izoh')}`))))}`;
+  }else if(t==='apps'){
+    h=`<h2>Arizalar</h2>${table(['Markaz','Telefon','Email','Vaqt','Holat','Amal'],S.apps.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.phone)}</td><td>${esc(a.email)}</td><td>${when(a.created_at)}</td><td><select class="aps" data-id="${a.id}">${Object.entries(states).map(([v,l])=>`<option value="${v}" ${v===a.status?'selected':''}>${l}</option>`).join('')}</select></td><td>${btn('mk',a.id,'Markaz yaratish')}</td></tr>`))}`;
+  }else if(t==='pay'){
+    h=`<h2>Obuna tushumi</h2><div class="card">${chartRevenue(S.months)}</div>${head('To‘lovlar tarixi','xp')}${search('Tarixdan qidirish…',history(S.payments))}`;
+  }else{
+    h=`<h2>Faoliyat jurnali</h2><p class="muted">Oxirgi 150 ta amal: super admin va markaz adminlari.</p>${logTable(S.audit,true)}`;
+  }
+  shell('Super admin',h,'super');
+  excel('xc','markazlar',()=>S.centers.map(c=>({Markaz:c.name,Telefon:c.phone,Oylik:Number(c.fee),'Keyingi to‘lov':c.next_payment,Holat:c.status==='active'?'Faol':'Bloklangan','O‘quvchilar':c.students,Guruhlar:c.groups,Xodimlar:c.staff,'Oxirgi davomat':c.last_activity||'',Izoh:c.note||''})));
   excel('xp','markaz-tolovlari',payRows(S.payments));
-  bind('cf','center_add');
-  const C=id=>S.centers.find(c=>c.id===id);
+  if($('#cf'))onSubmit($('#cf'),async v=>{await api('center_add',v);prefill=null;await refresh()});
   click('.paid',id=>confirm(C(id).name+': to‘lov qabul qilindimi?')&&act('center_paid',{id}));
   click('.st',id=>act('center_status',{id,status:C(id).status==='active'?'blocked':'active'}));
   click('.edit',id=>{const c=C(id);modal('Markazni tahrirlash',[['name','Nomi','text',c.name],['phone','Telefon','text',c.phone],['fee','Oylik summa','number',c.fee],['next_payment','Keyingi to‘lov','date',c.next_payment],['password','Yangi markaz paroli (ixtiyoriy)','password']],v=>api('center_edit',{...v,id}))});
+  click('.note',id=>modal('Markaz haqida izoh',[['note','Izoh (ixtiyoriy)','text',C(id).note||'']],v=>api('center_note',{...v,id})));
   click('.adm',id=>{const list=S.admins.filter(a=>a.center_id===id);
     if(!list.length)return alert('Bu markazda admin yo‘q');
     modal('Admin parolini almashtirish',[['id','Admin','select',list[0].id,list.map(a=>[a.id,a.name])],['password','Yangi parol','password']],v=>api('admin_reset',v))});
   click('.del',id=>modal('Markazni butunlay o‘chirish (avval zaxira oling!)',[['confirm',`Tasdiqlash uchun nomini yozing: ${esc(C(id).name)}`]],v=>api('center_delete',{...v,id})));
+  click('.mk',id=>{prefill=S.apps.find(a=>a.id===id);tab.super='centers';return refresh()});
   document.querySelectorAll('.aps').forEach(s=>s.onchange=()=>act('app_status',{id:s.dataset.id,status:s.value}).catch(x=>alert(x.message)));
 }
 
-/* ---------- Umumiy: o'quvchilar ---------- */
+/* ---------- Umumiy: dars jadvali, xavf, o'quvchilar, davomat ---------- */
 const groupOpts=()=>D.groups.map(g=>[g.id,g.name]);
 const gname=id=>D.groups.find(g=>g.id===id)?.name;
+const dayNames=a=>(a&&a.length)?a.map(n=>DAYS[n]).join(', '):'—';
+const scheduleTable=()=>DASH.schedule.length?table(['Vaqt','Guruh','Xona',...(D.role==='admin'?['Ustoz']:[]),'O‘quvchilar','Davomat',''],DASH.schedule.map(s=>`<tr><td>${esc(s.time||'—')}</td><td>${esc(s.name)}</td><td>${esc(s.room||'—')}</td>${D.role==='admin'?`<td>${esc(s.teacher||'—')}</td>`:''}<td>${s.students}</td><td>${s.marked?'<span class="tag good">Belgilangan</span>':'<span class="tag warn">Belgilanmagan</span>'}</td><td>${btn('goatt',s.id,s.marked?'Ko‘rish':'Davomat qilish')}</td></tr>`)):'<div class="card muted">Bugun uchun dars jadvali yo‘q. Guruhlarga dars kunlarini qo‘shing.</div>';
+const riskTable=()=>table(['O‘quvchi','Guruh','14 kunda kelmagan','Oxirgi marta','Ota-ona telefoni',''],DASH.risk.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.group_name)}</td><td class="late">${r.absent} marta</td><td>${dd(r.last_absent)}</td><td>${r.parent_phone?`<a href="tel:${esc(r.parent_phone)}">${esc(r.parent_phone)}</a>`:(r.phone?`<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`:'—')}</td><td>${btn('scard',r.id,'Karta')}</td></tr>`));
+function homeEvents(){
+  click('.goatt',id=>{pick={g:id,d:D.today};tab[D.role]='att';return refresh()});
+  click('.scard',id=>showCard(id));
+}
+async function showCard(id){
+  const c=await api('student_card',{id}),d=$('#dlg'),L={present:'Keldi',absent:'Kelmadi',excused:'Sababli'},K={present:'#1f7a57',absent:'#b3362c',excused:'#8a5a0a'};
+  d.innerHTML=`<h2 style="margin-top:0">${esc(c.name)}</h2><p class="muted">${esc(c.group)} · ${esc(c.phone||'telefon yo‘q')}${c.parent_phone?' · ota-ona: '+esc(c.parent_phone):''}</p>
+  <div class="stats"><div class="card"><span class="muted">Keldi</span><b>${c.present}</b></div><div class="card"><span class="muted">Kelmadi</span><b>${c.absent}</b></div><div class="card"><span class="muted">Sababli</span><b>${c.excused}</b></div></div>
+  <p class="muted" style="margin:0 0 8px">So‘nggi 90 kun. Oxirgi davomatlar:</p><div class="chips">${c.recent.map(r=>`<span class="chip" style="background:${K[r.status]}">${dd(r.day)} ${L[r.status]}</span>`).join('')||'<span class="muted">Hali davomat yo‘q</span>'}</div>
+  ${c.note?`<p><b>Izoh:</b> ${esc(c.note)}</p>`:''}
+  ${D.role==='admin'?`<h3>To‘lovlar</h3>${c.payments.length?c.payments.map(p=>`<div>${when(p.created_at)} — ${money(p.amount)} so‘m</div>`).join(''):'<span class="muted">To‘lov hali qayd etilmagan</span>'}`:''}
+  <button type="button" class="s w" id="cl">Yopish</button>`;
+  $('#cl').onclick=()=>d.close();d.showModal();
+}
 function studentFields(s={}){
-  const f=[['name','Ism familiya','text',s.name],['phone','Telefon','text',s.phone],['group_id','Guruh','select',s.group_id,groupOpts()]];
+  const f=[['name','Ism familiya','text',s.name],['phone','Telefon','text',s.phone],['parent_phone','Ota-ona telefoni (ixtiyoriy)','text',s.parent_phone||''],['group_id','Guruh','select',s.group_id,groupOpts()]];
   if(D.role==='admin')f.push(['fee','Oylik to‘lov','number',s.fee??0]);
+  f.push(['note','Izoh (ixtiyoriy)','text',s.note||'']);
   return f;
 }
 function studentSection(){
   const admin=D.role==='admin';
   return `<h2>O‘quvchi qo‘shish</h2>${D.groups.length?addForm('sf',studentFields(),'Qo‘shish'):'<p class="muted">Avval guruh kerak.</p>'}
-  ${head('O‘quvchilar','xs')}${search('Ism, telefon yoki guruh…',table(['Ism','Telefon','Guruh',...(admin?['Oylik','Keyingi to‘lov']:[]),'Amal'],D.students.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${esc(gname(s.group_id))}</td>${admin?`<td>${money(s.fee)}</td><td class="${s.next_payment<=D.today?'late':''}">${s.next_payment}</td>`:''}<td class="acts">${admin?btn('spaid',s.id,'To‘landi'):''}${btn('sedit',s.id,'Tahrirlash')}${admin?btn('sdel',s.id,'O‘chirish',1):''}</td></tr>`)))}`;
+  ${head('O‘quvchilar','xs')}${search('Ism, telefon yoki guruh…',table(['Ism','Telefon','Ota-ona','Guruh',...(admin?['Oylik','Keyingi to‘lov']:[]),'Amal'],D.students.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${esc(s.parent_phone)}</td><td>${esc(gname(s.group_id))}</td>${admin?`<td>${money(s.fee)}</td><td class="${s.next_payment<=D.today?'late':''}">${s.next_payment}</td>`:''}<td class="acts">${btn('scard',s.id,'Karta')}${admin?btn('spaid',s.id,'To‘landi'):''}${btn('sedit',s.id,'Tahrirlash')}${admin?btn('sdel',s.id,'O‘chirish',1):''}</td></tr>`)))}`;
 }
 function studentEvents(){
-  excel('xs','oquvchilar',()=>D.students.map(s=>({'Ism familiya':s.name,Telefon:s.phone||'',Guruh:gname(s.group_id),...(D.role==='admin'?{Oylik:Number(s.fee),'Keyingi to‘lov':s.next_payment}:{})})));
+  excel('xs','oquvchilar',()=>D.students.map(s=>({'Ism familiya':s.name,Telefon:s.phone||'','Ota-ona telefoni':s.parent_phone||'',Guruh:gname(s.group_id),...(D.role==='admin'?{Oylik:Number(s.fee),'Keyingi to‘lov':s.next_payment}:{})})));
   bind('sf','student_add');
   const F=id=>D.students.find(s=>s.id===id);
+  click('.scard',id=>showCard(id));
   click('.sedit',id=>modal('O‘quvchini tahrirlash',studentFields(F(id)),v=>api('student_edit',{...v,id})));
   click('.spaid',id=>confirm(F(id).name+': to‘lov qabul qilindimi?')&&act('student_paid',{id}));
   click('.sdel',id=>confirm(F(id).name+' o‘chirilsinmi? Davomati ham o‘chadi.')&&act('student_delete',{id}));
 }
 const attendanceBlock=()=>`<h2>Davomat</h2><div class="card">${D.groups.length?`<div class="grid"><div>${field(['ag','Guruh','select',D.groups[0].id,groupOpts()])}</div><div>${field(['ad','Sana','date',D.today])}</div></div><div id="att"></div>`:'<span class="muted">Guruh biriktirilmagan.</span>'}</div>`;
-let pick={};
 function attendanceEvents(){
   const g=$('[name=ag]'),d=$('[name=ad]');if(!g)return;
   if(D.groups.some(x=>x.id===pick.g))g.value=pick.g;
@@ -221,41 +300,83 @@ function attendanceEvents(){
       const marks=await api('att_get',{group_id:gid,day});if(n!==seq)return;
       const list=D.students.filter(s=>s.group_id===gid);
       if(!list.length){$('#att').innerHTML='<p class="muted">Bu guruhda o‘quvchi yo‘q.</p>';return}
-      $('#att').innerHTML=`<form id="atf"><div class="table"><table>${list.map(s=>`<tr><td>${esc(s.name)}</td><td><div class="radio">${[['present','Keldi'],['absent','Kelmadi'],['excused','Sababli']].map(([v,l])=>`<label><input type="radio" required name="${s.id}" value="${v}" ${(marks[s.id]||'present')===v?'checked':''}>${l}</label>`).join('')}</div></td></tr>`).join('')}</table></div><div class="err"></div><button class="w">Davomatni saqlash</button></form>`;
+      $('#att').innerHTML=`<form id="atf"><div class="table"><table>${list.map(s=>`<tr><td>${esc(s.name)}</td><td><div class="radio">${[['present','Keldi'],['absent','Kelmadi'],['excused','Sababli']].map(([v,l])=>`<label><input type="radio" required name="${s.id}" value="${v}" ${(marks[s.id]||'present')===v?'checked':''}>${l}</label>`).join('')}</div></td></tr>`).join('')}</table></div><div class="err"></div><div class="acts" style="margin-top:12px"><button type="button" class="s" id="allp">Hammasi keldi</button></div><button class="w">Davomatni saqlash</button></form>`;
+      $('#allp').onclick=()=>document.querySelectorAll('#atf input[value=present]').forEach(i=>i.checked=true);
       onSubmit($('#atf'),async v=>{await api('att_save',{group_id:gid,day,records:Object.entries(v).map(([student_id,status])=>({student_id,status}))});alert('Davomat saqlandi')});
     }catch(x){alert(x.message)}
   };
   g.onchange=d.onchange=load;load();
 }
+
+/* ---------- Ustoz ---------- */
 function teacherView(){
-  shell(`${D.center.name} · Ustoz: ${D.name}`,`${stats([['Guruhlarim',D.groups.length],['O‘quvchilarim',D.students.length]])}<h2>Guruhlarim</h2>${table(['Guruh','O‘quvchilar'],D.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${g.count}</td></tr>`))}${attendanceBlock()}${studentSection()}${reportBlock()}`);
-  attendanceEvents();studentEvents();reportEvents();
+  const t=tab.teacher;let h='',ev=()=>{};
+  if(t==='home'){
+    const open=DASH.schedule.filter(s=>!s.marked).length;
+    h=`${stats([['Guruhlarim',D.groups.length],['O‘quvchilarim',D.students.length],['Bugungi davomat',pc(DASH.today)],['Oylik davomat',pc(DASH.month)],['Bugun belgilanmagan',open]])}
+    <h2>Bugungi darslarim</h2>${scheduleTable()}
+    <h2>Xavf ostidagi o‘quvchilar</h2><p class="muted">So‘nggi 14 kunda 3 marta va undan ko‘p kelmaganlar.</p>${riskTable()}
+    <h2>Davomat dinamikasi (14 kun)</h2><div class="card">${chartTrend(DASH.trend)}</div>
+    <h2>So‘nggi e’lonlar</h2>${newsList(D.announcements.slice(0,3))}`;
+    ev=homeEvents;
+  }else if(t==='att'){h=attendanceBlock();ev=attendanceEvents}
+  else if(t==='students'){h=`${table(['Guruh','Dars kunlari','Vaqt','Xona','O‘quvchilar'],D.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${dayNames(g.days)}</td><td>${esc(g.lesson_time||'—')}</td><td>${esc(g.room||'—')}</td><td>${g.count}</td></tr>`))}${studentSection()}`;ev=studentEvents}
+  else if(t==='report'){h=reportBlock();ev=reportEvents}
+  else{h=`<h2>E’lonlar</h2>${newsList(D.announcements)}`}
+  shell(`${D.center.name} · Ustoz: ${D.name}`,h,'teacher');ev();
 }
 
 /* ---------- Markaz admini ---------- */
+function groupFields(g={},tOpts){
+  return [['name','Guruh nomi','text',g.name||''],['teacher_id','Ustoz','select',g.teacher_id||'',tOpts],['days','Dars kunlari','days',g.days||[]],['lesson_time','Dars vaqti (ixtiyoriy)','time',g.lesson_time||''],['room','Xona (ixtiyoriy)','text',g.room||'']];
+}
 function adminView(){
-  const teachers=D.staff.filter(s=>s.role==='teacher'), tOpts=[['','Biriktirilmagan'],...teachers.map(t=>[t.id,t.name])];
+  const t=tab.admin,teachers=D.staff.filter(s=>s.role==='teacher'),tOpts=[['','Biriktirilmagan'],...teachers.map(x=>[x.id,x.name])];
   const debt=D.students.filter(s=>s.next_payment<=D.today&&Number(s.fee)>0);
-  const month=D.today.slice(0,7);
-  shell(`${D.center.name} · Admin: ${D.name}`,`
-  ${stats([['O‘quvchilar',D.students.length],['Guruhlar',D.groups.length],['Ustozlar',teachers.length],['Qarzdorlar',debt.length],['Shu oy tushum',money(sum(D.payments.filter(x=>monthOf(x.created_at)===month)))]])}
-  <div class="card"><b>Obuna:</b> ${money(D.center.fee)} so‘m · keyingi to‘lov: <span class="${D.center.next_payment<=D.today?'late':''}">${D.center.next_payment}</span><br><span class="muted">Click/Payme orqali to‘lash hali ulanmagan.</span></div>
-  <h2>Guruhlar</h2>${table(['Guruh','Ustoz','O‘quvchilar','Amal'],D.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.teacher||'—')}</td><td>${g.count}</td><td class="acts">${btn('gedit',g.id,'Tahrirlash')}${btn('gdel',g.id,'O‘chirish',1)}</td></tr>`))}
-  ${addForm('gf',[['name','Yangi guruh nomi'],['teacher_id','Ustoz','select','',tOpts]],'Guruh yaratish')}
-  <h2>Ustoz va adminlar</h2>${table(['Ism','Kim','Amal'],D.staff.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.role==='admin'?'Admin':'Ustoz'}</td><td class="acts">${btn('preset',s.id,'Parolni almashtirish')}${btn('pdel',s.id,'O‘chirish',1)}</td></tr>`))}
-  ${addForm('tf',[['name','Ism familiya'],['role','Kim','select','teacher',[['teacher','Ustoz'],['admin','Admin']]],['password','Shaxsiy paroli (kamida 6)','password']],'Qo‘shish')}
-  ${studentSection()}${attendanceBlock()}
-  ${head('Qarzdorlar','xd')}${table(['Ism','Telefon','Summa','Muddat'],debt.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${money(s.fee)}</td><td class="late">${s.next_payment}</td></tr>`))}
-  ${head('O‘quvchi to‘lovlari tarixi','xp')}${search('Ism bo‘yicha qidirish…',history(D.payments))}
-  <h2>Markaz obunasi tarixi</h2>${history(D.subscription.map(x=>({...x,name:'Obuna to‘lovi'})))}
-  ${reportBlock()}`);
-  excel('xd','qarzdorlar',()=>debt.map(s=>({'Ism familiya':s.name,Telefon:s.phone||'',Summa:Number(s.fee),Muddat:s.next_payment})));
-  excel('xp','oquvchi-tolovlari',payRows(D.payments));reportEvents();
-  bind('gf','group_add');bind('tf','staff_add');studentEvents();attendanceEvents();
-  click('.gedit',id=>{const g=D.groups.find(x=>x.id===id);modal('Guruhni tahrirlash',[['name','Nomi','text',g.name],['teacher_id','Ustoz','select',g.teacher_id||'',tOpts]],v=>api('group_edit',{...v,id}))});
-  click('.gdel',id=>confirm('Guruh o‘chirilsinmi?')&&act('group_delete',{id}));
-  click('.preset',id=>modal('Yangi parol',[['password','Parol (kamida 6)','password']],v=>api('staff_reset',{...v,id})));
-  click('.pdel',id=>confirm('O‘chirilsinmi?')&&act('staff_delete',{id}));
+  const m=DASH&&DASH.months?DASH.months[DASH.months.length-1]:{income:0,expense:0};
+  let h='',ev=()=>{};
+  if(t==='home'){
+    const open=DASH.schedule.filter(s=>!s.marked).length;
+    h=`${stats([['O‘quvchilar',D.students.length],['Guruhlar',D.groups.length],['Ustozlar',teachers.length],['Qarzdorlar',debt.length],['Bugungi davomat',pc(DASH.today)],['Oylik davomat',pc(DASH.month)],['Shu oy tushum',money(m.income)],['Shu oy foyda',money(m.income-m.expense)],['Bugun belgilanmagan',open]])}
+    <div class="card"><b>Obuna:</b> ${money(D.center.fee)} so‘m · keyingi to‘lov: <span class="${D.center.next_payment<=D.today?'late':''}">${D.center.next_payment}</span><br><span class="muted">Keyingi 7 kunda o‘quvchilardan kutilayotgan to‘lov: ${money(DASH.expected7)} so‘m. Click/Payme orqali to‘lash hali ulanmagan.</span></div>
+    <h2>Bugungi darslar</h2>${scheduleTable()}
+    <h2>Xavf ostidagi o‘quvchilar</h2><p class="muted">So‘nggi 14 kunda 3 marta va undan ko‘p kelmaganlar.</p>${riskTable()}
+    <div class="two"><div><h2>Davomat dinamikasi (14 kun)</h2><div class="card">${chartTrend(DASH.trend)}</div></div><div><h2>Tushum va xarajat</h2><div class="card">${chartMonths(DASH.months)}</div></div></div>
+    <h2>So‘nggi e’lonlar</h2>${newsList(D.announcements.slice(0,3))}`;
+    ev=()=>{homeEvents();click('.ndel',id=>act('announce_delete',{id}))};
+  }else if(t==='att'){h=attendanceBlock();ev=attendanceEvents}
+  else if(t==='groups'){
+    h=`<h2>Guruhlar</h2>${table(['Guruh','Ustoz','Dars kunlari','Vaqt','Xona','O‘quvchilar','Amal'],D.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${esc(g.teacher||'—')}</td><td>${dayNames(g.days)}</td><td>${esc(g.lesson_time||'—')}</td><td>${esc(g.room||'—')}</td><td>${g.count}</td><td class="acts">${btn('gedit',g.id,'Tahrirlash')}${btn('gdel',g.id,'O‘chirish',1)}</td></tr>`))}
+    <h2>Yangi guruh</h2>${addForm('gf',groupFields({},tOpts),'Guruh yaratish')}`;
+    ev=()=>{bind('gf','group_add');
+      click('.gedit',id=>{const g=D.groups.find(x=>x.id===id);modal('Guruhni tahrirlash',groupFields(g,tOpts),v=>api('group_edit',{...v,id}))});
+      click('.gdel',id=>confirm('Guruh o‘chirilsinmi?')&&act('group_delete',{id}))};
+  }else if(t==='students'){h=studentSection();ev=studentEvents}
+  else if(t==='money'){
+    const exp=D.expenses;
+    h=`${stats([['Shu oy tushum',money(m.income)],['Shu oy xarajat',money(m.expense)],['Shu oy foyda',money(m.income-m.expense)],['Kutilayotgan (7 kun)',money(DASH.expected7)],['Qarzdorlar',debt.length]])}
+    <h2>Tushum va xarajat (6 oy)</h2><div class="card">${chartMonths(DASH.months)}</div>
+    ${head('Qarzdorlar','xd')}${table(['Ism','Telefon','Summa','Muddat'],debt.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${money(s.fee)}</td><td class="late">${s.next_payment}</td></tr>`))}
+    <h2>Xarajat qo‘shish</h2>${addForm('ef',[['title','Xarajat nomi'],['category','Turkum','select','boshqa',Object.entries(CATS)],['amount','Summa','number'],['day','Sana','date',D.today]],'Qo‘shish')}
+    ${head('Xarajatlar','xe')}${table(['Sana','Nomi','Turkum','Summa',''],exp.map(x=>`<tr><td>${x.day}</td><td>${esc(x.title)}</td><td>${CATS[x.category]||x.category}</td><td>${money(x.amount)}</td><td>${btn('edel',x.id,'O‘chirish',1)}</td></tr>`))}
+    ${head('O‘quvchi to‘lovlari tarixi','xp')}${search('Ism bo‘yicha qidirish…',history(D.payments))}
+    <h2>Markaz obunasi tarixi</h2>${history(D.subscription.map(x=>({...x,name:'Obuna to‘lovi'})))}`;
+    ev=()=>{bind('ef','expense_add');click('.edel',id=>confirm('Xarajat o‘chirilsinmi?')&&act('expense_delete',{id}));
+      excel('xd','qarzdorlar',()=>debt.map(s=>({'Ism familiya':s.name,Telefon:s.phone||'',Summa:Number(s.fee),Muddat:s.next_payment})));
+      excel('xp','oquvchi-tolovlari',payRows(D.payments));
+      excel('xe','xarajatlar',()=>exp.map(x=>({Sana:x.day,Nomi:x.title,Turkum:CATS[x.category]||x.category,Summa:Number(x.amount)})))};
+  }else if(t==='staff'){
+    h=`<h2>Ustoz va adminlar</h2>${table(['Ism','Kim','Amal'],D.staff.map(s=>`<tr><td>${esc(s.name)}</td><td>${s.role==='admin'?'Admin':'Ustoz'}</td><td class="acts">${btn('preset',s.id,'Parolni almashtirish')}${btn('pdel',s.id,'O‘chirish',1)}</td></tr>`))}
+    <h2>Yangi xodim</h2>${addForm('tf',[['name','Ism familiya'],['role','Kim','select','teacher',[['teacher','Ustoz'],['admin','Admin']]],['password','Shaxsiy paroli (kamida 6)','password']],'Qo‘shish')}`;
+    ev=()=>{bind('tf','staff_add');
+      click('.preset',id=>modal('Yangi parol',[['password','Parol (kamida 6)','password']],v=>api('staff_reset',{...v,id})));
+      click('.pdel',id=>confirm('O‘chirilsinmi?')&&act('staff_delete',{id}))};
+  }else if(t==='news'){
+    h=`<h2>E’lon yozish</h2><p class="muted">E’lonni markazning barcha ustozlari o‘z bosh sahifasida ko‘radi.</p>${addForm('nf',[['title','Sarlavha'],['body','Matn (ixtiyoriy)']],'E’lon qilish')}<h2>E’lonlar</h2>${newsList(D.announcements)}`;
+    ev=()=>{bind('nf','announce_add');click('.ndel',id=>act('announce_delete',{id}))};
+  }else if(t==='report'){h=reportBlock();ev=reportEvents}
+  else{h=`<h2>Faoliyat jurnali</h2><p class="muted">Markazdagi oxirgi 150 ta amal: kim, nima va qachon qilgan.</p>${logTable(LOG,false)}`}
+  shell(`${D.center.name} · Admin: ${D.name}`,h,'admin');ev();
 }
 addEventListener('hashchange',()=>{token=null;home()});
 home();
